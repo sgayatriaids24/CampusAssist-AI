@@ -1,0 +1,43 @@
+# =========================
+# Core Backend
+# =========================
+Flask>=2.3
+flask-cors>=4.0
+python-dotenv>=1.0
+
+# =========================
+# Firebase (Auth, Firestore, Storage)
+# =========================
+firebase-admin>=6.4
+
+# =========================
+# LangChain (New 1.x+ Ecosystem)
+# =========================
+langchain>=0.1.20
+langchain-core>=0.1.50
+langchain-community>=0.0.38
+langchain-text-splitters>=0.0.1
+
+# =========================
+# Google Gemini (Embeddings + Chat)
+# =========================
+langchain-google-genai>=1.0.4
+
+# =========================
+# Vector Store
+# =========================
+chromadb>=0.4.24
+
+# =========================
+# Document Loading & Parsing
+# =========================
+pypdf>=4.2
+unstructured>=0.12.6
+
+# =========================
+# Utilities
+# =========================
+tqdm>=4.66
+numpy>=1.26
+
+gunicorn

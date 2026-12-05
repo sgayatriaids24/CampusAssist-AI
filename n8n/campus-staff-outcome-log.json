@@ -1,0 +1,10 @@
+{
+  "name": "CampusAssist Staff Decision Log",
+  "nodes": [
+    {"parameters":{"httpMethod":"POST","path":"campus-staff-decision-log","responseMode":"responseNode","authentication":"headerAuth","options":{}},"id":"staff-decision-hook","name":"Receive Staff Decision Event","type":"n8n-nodes-base.webhook","typeVersion":2,"position":[240,300],"webhookId":"campus-staff-decision-log","credentials":{"httpHeaderAuth":{"id":"CONFIGURE_AFTER_IMPORT","name":"CampusAssist Decision Callback Key"}}},
+    {"parameters":{"jsCode":"const event = $json.body ?? $json;\nif (!event.enquiry_id || !event.decision || !event.staff_uid || !event.decided_at) throw new Error('incomplete staff decision event');\nreturn [{json:{logged:true,enquiry_id:event.enquiry_id,decision:event.decision,staff_uid:event.staff_uid,staff_email:event.staff_email ?? null,comments:event.comments ?? '',response:event.response ?? '',decided_at:event.decided_at}}];"},"id":"validate-staff-event","name":"Validate Decision Event","type":"n8n-nodes-base.code","typeVersion":2,"position":[480,300]},
+    {"parameters":{"respondWith":"json","responseBody":"={{JSON.stringify($json)}}","options":{"responseCode":200}},"id":"respond-staff-event","name":"Acknowledge Log","type":"n8n-nodes-base.respondToWebhook","typeVersion":1.1,"position":[720,300]}
+  ],
+  "connections":{"Receive Staff Decision Event":{"main":[[{"node":"Validate Decision Event","type":"main","index":0}]]},"Validate Decision Event":{"main":[[{"node":"Acknowledge Log","type":"main","index":0}]]}},
+  "active":false,"settings":{"executionOrder":"v1"},"versionId":"b0000000-0000-4000-8000-000000000002","meta":{"templateCredsSetupCompleted":false},"tags":[]
+}

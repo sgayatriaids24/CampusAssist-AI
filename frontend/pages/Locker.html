@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Locker | CampusAssist AI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Bootstrap -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="../css/dashboard.css" />
+  <link rel="stylesheet" href="../css/locker.css" />
+</head>
+<body>
+
+  <div class="dashboard-container">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <h4 class="logo">CampusAssist<span>AI</span></h4>
+      <ul class="nav flex-column" id="sidebarMenu"></ul>
+      <button id="logoutBtn" class="btn btn-outline-danger logout-btn">
+        Logout
+      </button>
+    </aside>
+
+    <!-- Content -->
+    <main class="main-content locker-container">
+
+      <div class="soon-card">
+        <h1 class="soon-text">🚀 Coming Soon</h1>
+        <p class="soon-subtext">
+          Your personal campus document locker is on the way!
+        </p>
+
+        <div class="floating-icons">
+          📄 🎓 🔒 📁
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script type="module" src="../js/pages/locker.js"></script>
+</body>
+</html>

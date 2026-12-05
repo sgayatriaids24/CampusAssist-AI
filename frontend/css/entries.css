@@ -1,0 +1,34 @@
+.entries-toolbar {
+  display: flex;
+  gap: 15px;
+  max-width: 500px;
+}
+
+.entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.entry-card {
+  background: #ffffff;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+}
+
+.entry-title {
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+
+.entry-meta {
+  font-size: 0.85rem;
+  color: #6c757d;
+}
+
+.entry-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 10px;
+}

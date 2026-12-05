@@ -1,0 +1,58 @@
+body {
+  font-family: "Segoe UI", sans-serif;
+  scroll-behavior: smooth;
+}
+
+.hero-section {
+  min-height: 100vh;
+  padding-top: 80px;
+  background: linear-gradient(
+    135deg,
+    #f8f9fa 0%,
+    #e9f2ff 100%
+  );
+}
+
+.feature-card {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+  transition: transform 0.3s ease;
+}
+
+.feature-card:hover {
+  transform: translateY(-6px);
+}
+
+.step-card {
+  background: #f8f9fa;
+  border-radius: 12px;
+}
+
+.step-number {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  background: #0d6efd;
+  color: white;
+  border-radius: 50%;
+  line-height: 40px;
+  font-weight: bold;
+}
+
+.cta-section {
+  padding: 80px 0;
+  background: linear-gradient(135deg, #0d6efd, #4dabf7);
+}
+
+/* Fade-up animation */
+.fade-up {
+  opacity: 0;
+  transform: translateY(30px);
+  transition: all 0.8s ease;
+}
+
+.fade-up.show {
+  opacity: 1;
+  transform: translateY(0);
+}

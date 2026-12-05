@@ -1,0 +1,74 @@
+# -------------------------
+# Python
+# -------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+venv/
+env/
+.myenv/
+.venv/
+
+# -------------------------
+# Environment variables
+# -------------------------
+.env
+.env.*
+!.env.example
+config.env
+
+# -------------------------
+# Flask / Python tools
+# -------------------------
+instance/
+*.log
+
+# -------------------------
+# Migrations (keep versions, ignore cache)
+# -------------------------
+migrations/__pycache__/
+
+# -------------------------
+# OS files
+# -------------------------
+.DS_Store
+Thumbs.db
+
+# -------------------------
+# Editor / IDE
+# -------------------------
+.vscode/
+.idea/
+*.swp
+
+# -------------------------
+# Frontend build artifacts (future)
+# -------------------------
+node_modules/
+dist/
+build/
+
+# -------------------------
+# Uploaded files (local storage)
+# -------------------------
+uploads/
+media/
+storage/
+
+
+
+
+
+backend/firebase_service_account.json
+
+firebase_service_account.json
+
+.firebase/
+
+# Local vector index and generated runtime data
+backend/chroma_db/
+backend/uploads/
+backend/storage/
