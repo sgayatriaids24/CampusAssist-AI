@@ -1,12 +1,21 @@
-# CampusAssist AI
+<div align="center">
+  <img src="docs/campusassist-banner.svg" alt="CampusAssist AI — Campus Helpdesk" width="100%" />
 
-### Evidence-grounded campus helpdesk with human review
+  <br />
+
+  <img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img alt="Flask" src="https://img.shields.io/badge/Flask-API-111827?style=for-the-badge&logo=flask&logoColor=white" />
+  <img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth%20%7C%20Firestore%20%7C%20Storage-FFCA28?style=for-the-badge&logo=firebase&logoColor=111827" />
+  <img alt="RAG" src="https://img.shields.io/badge/RAG-ChromaDB%20%2B%20Gemini-7C3AED?style=for-the-badge" />
+
+  <p><strong>Grounded campus answers. Cited sources. Human review when evidence is not enough.</strong></p>
+</div>
 
 CampusAssist AI helps students find answers to questions about attendance, examinations, fees, and library policies. It retrieves evidence from college documents, generates a cited draft with Google Gemini, checks the draft and policy metadata, and sends uncertain cases to a staff review queue.
 
 The project includes a static student/staff web app, a Flask API, a Firebase-backed data and authentication layer, a persistent Chroma vector store, an A2A-compatible Policy Specialist endpoint, and importable n8n workflow templates.
 
-> **Integration status:** Application code and n8n workflow exports are in this repository. Running the full system requires Firebase and Gemini configuration. The n8n workflows are templates that must be imported, configured, and activated in an n8n instance. The web app currently sends enquiries directly to the Flask API.
+> **Project status:** The repository includes the application code and n8n workflow templates. Running the full system requires Firebase and Gemini configuration. Import, configure, and activate the n8n workflows in an n8n instance to use that optional integration. The web app currently sends enquiries directly to the Flask API.
 
 ## Contents
 
