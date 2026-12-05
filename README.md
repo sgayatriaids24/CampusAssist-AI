@@ -120,7 +120,7 @@ sequenceDiagram
     Student->>Web: Submit campus question
     Web->>API: POST /api/enquiries + Firebase ID token
     API->>API: Validate question, assign ID, classify topic
-    API->>DB: Retrieve evidence; check enquiry ID
+    API->>DB: Retrieve evidence and check enquiry ID
     DB-->>API: Chunks, circular metadata, prior record if any
     API->>A2A: Discover Agent Card, then message/send
     A2A-->>API: Draft answer, source IDs, evidence flag
