@@ -1,97 +1,287 @@
-# CampusAssist AI — Campus Helpdesk
+# CampusAssist AI
 
-CampusAssist AI is a student helpdesk for asking questions about college policies and services. It combines a web interface, a Flask API, retrieval-augmented generation (RAG), and a staff review queue for questions that cannot be verified from the available college documents.
+### Evidence-grounded campus helpdesk with human review
 
-## Assignment completion checklist
+CampusAssist AI helps students find answers to questions about attendance, examinations, fees, and library policies. It retrieves evidence from college documents, generates a cited draft with Google Gemini, checks the draft and policy metadata, and sends uncertain cases to a staff review queue.
 
-This section defines the finished project you are working toward. Use it as the build checklist; checked items are present in the repository, while unchecked items still need implementation or service setup.
+The project includes a static student/staff web app, a Flask API, a Firebase-backed data and authentication layer, a persistent Chroma vector store, an A2A-compatible Policy Specialist endpoint, and importable n8n workflow templates.
 
-### Enquiry and agent flow
+> **Integration status:** Application code and n8n workflow exports are in this repository. Running the full system requires Firebase and Gemini configuration. The n8n workflows are templates that must be imported, configured, and activated in an n8n instance. The web app currently sends enquiries directly to the Flask API.
 
-- [x] Accept and validate student enquiries, assign an enquiry ID, and classify attendance, examinations, fees, library, or other topics.
-- [x] Retrieve college evidence from ChromaDB while retaining entry IDs and circular metadata.
-- [x] Expose a Policy Specialist Agent Card and call the specialist through A2A v0.3 JSON-RPC.
-- [x] Have the specialist return a structured draft, cited source IDs, and an insufficient-evidence result.
-- [x] Run policy checks and a separate Response Reviewer component over the draft and retrieved evidence.
-- [x] Route unsupported, conflicting, unclear, or out-of-scope cases to staff review instead of presenting them as verified answers.
-- [x] Show source information and distinguish a completed answer from an enquiry awaiting staff review.
+## Contents
 
-### Staff review and security
+- [Features](#features)
+- [System architecture](#system-architecture)
+- [Enquiry lifecycle](#enquiry-lifecycle)
+- [RAG architecture](#rag-architecture)
+- [A2A Policy Specialist](#a2a-policy-specialist)
+- [n8n workflow architecture](#n8n-workflow-architecture)
+- [Data and policy safeguards](#data-and-policy-safeguards)
+- [Technology](#technology)
+- [Repository layout](#repository-layout)
+- [Local setup](#local-setup)
+- [Staff access](#staff-access)
+- [n8n setup](#n8n-setup)
+- [Tests](#tests)
+- [Security](#security)
+- [Roadmap](#roadmap)
 
-- [x] Persist enquiries, evidence, review reasons, status, and staff decision history in Firestore.
-- [x] Provide a staff queue with approve, edit, and reject actions.
-- [x] Enforce staff authorization in backend routes using a configured staff allowlist; public role selection cannot grant staff access.
-- [ ] Exercise the approval flow against the configured Firebase project with real staff accounts.
+## Features
 
-### n8n integration
+### Student experience
 
-- [x] Include an importable n8n enquiry workflow template with validation, enquiry ID handling, backend call, and final-versus-pending response paths.
-- [x] Include an importable staff-decision callback template and document the backend authentication settings.
-- [ ] Import, configure, and activate the workflows in an n8n instance.
-- [ ] Add durable n8n outcome logging for the initial enquiry and later staff decision, then verify both events end to end. Firestore currently remains the durable application record; the callback template only validates and acknowledges the event.
-- [ ] Verify webhook authentication and access controls on the deployed n8n instance.
+- Email/password and Google sign-in through Firebase Authentication.
+- Campus helpdesk questions with a clear final-answer or awaiting-review state.
+- Source circular details included with verified answers.
+- A safe fallback when the available college documents cannot support an answer.
 
-### Live services and release
+### Staff experience
 
-- [ ] Configure Firebase Authentication, Firestore, and Storage for the target project and verify the app with its credentials.
-- [ ] Configure Gemini credentials and verify embeddings, retrieval, specialist responses, and reviewer calls with live service access.
-- [ ] Deploy and verify the frontend and backend in the intended Firebase/Google Cloud environments.
-- [ ] Run the full acceptance flow with normal, unsupported, insufficient-evidence, conflicting-policy, and staff-reviewed enquiries.
+- Create and manage campus knowledge entries and PDF attachments.
+- Review enquiries that are unsupported, conflicting, unclear, exceptional, or outside the supported categories.
+- Approve, edit, or reject a proposed response, with the decision stored in the enquiry history.
+- Backend-enforced staff authorization using an email allowlist and Firebase roles.
 
-## What it does
+### AI and workflow capabilities
 
-- Students can create accounts and sign in with email/password or Google through Firebase Authentication.
-- Staff can manage campus knowledge entries and attached PDFs. Entries are indexed in a persistent ChromaDB vector store for retrieval.
-- For helpdesk enquiries, the backend retrieves relevant evidence, asks a Gemini-powered Policy Specialist for a cited draft, and runs policy and response checks. Questions with missing evidence, uncertain answers, conflicts, or topics outside the supported policy categories are sent for staff review.
-- Authorized staff can review pending enquiries, edit or approve a response, or reject it. Enquiries and decision history are stored in Firestore.
-- The backend exposes an A2A v0.3 JSON-RPC Agent Card and `message/send` endpoint for the Policy Specialist. In the default setup, the specialist endpoint is served by the same Flask application.
+- Metadata-aware retrieval from a persistent ChromaDB vector store.
+- A Policy Specialist exposed through an A2A v0.3 Agent Card and JSON-RPC `message/send` endpoint.
+- A separate Response Reviewer component and deterministic checks for evidence, citations, dates, and explicit policy conflicts.
+- Importable n8n enquiry-intake and staff-decision callback workflow definitions.
 
-## Project status
+## System architecture
 
-The repository contains the application code and configuration for local development and deployment. Firebase, Gemini, and hosted n8n integrations require project credentials and service configuration. The repository alone does not establish that a cloud deployment or n8n instance is currently running.
+The default browser enquiry flow goes directly to Flask. n8n is an optional integration path. In the current default deployment, the Policy Specialist A2A endpoint is served by the same Flask application; it can be hosted separately by configuring an external Agent Card URL.
 
-| Area | In this repository | Setup needed to use it |
-| --- | --- | --- |
-| Web app and Flask API | Student and staff pages, auth flows, entries, enquiries, and review endpoints | Run the frontend and backend; configure service URLs |
-| Firebase | Firebase client initialization, Admin SDK integration, Hosting config | Configure Authentication, Firestore, Storage, and local or hosted credentials |
-| AI and retrieval | Gemini chat/embeddings and persistent ChromaDB code | Add a Gemini API key and ingest campus knowledge documents |
-| A2A Policy Specialist | Agent Card, JSON-RPC endpoint, and client call | Configure a public base URL only when advertising a hosted endpoint |
-| n8n | Importable enquiry and staff-decision workflow JSON files in `n8n/` | Import into an n8n instance, add credentials and URLs, then activate |
-| Cloud hosting | Firebase Hosting config and a Cloud Run backend URL in frontend config | Deploy and verify the services in the relevant Google Cloud/Firebase project |
+```mermaid
+flowchart LR
+    subgraph Client[Client applications]
+        Student[Student web app]
+        Staff[Staff review UI]
+    end
 
-The website currently submits enquiries directly to the Flask backend. The n8n workflows are optional integration templates for an n8n-based intake or decision-event callback; importing the JSON files does not itself create or activate a hosted workflow.
+    Auth[Firebase Authentication]
+    API[Flask API<br/>Enquiry orchestration]
+    A2A[A2A v0.3 Policy Specialist<br/>Agent Card + JSON-RPC]
+    Reviewer[Response Reviewer<br/>policy checks + Gemini review]
+    Firestore[(Firestore<br/>entries, enquiries, decisions)]
+    Storage[(Firebase Storage<br/>PDF attachments)]
+    Chroma[(Persistent ChromaDB<br/>document vectors + metadata)]
+    Gemini[Google Gemini<br/>embeddings + chat]
+    N8N[n8n instance<br/>optional; configure separately]
 
-## How an enquiry is handled
+    Student -->|Firebase ID token| Auth
+    Student -->|HTTPS: question| API
+    Staff -->|Firebase ID token| Auth
+    Staff -->|queue + decisions| API
 
-1. The web client sends an authenticated enquiry to `POST /api/enquiries`. The optional n8n intake workflow sends to `POST /api/internal/enquiries` using a backend API key.
-2. The backend assigns an enquiry ID, classifies the topic, and retrieves evidence from ChromaDB. Retrieved evidence includes entry IDs and circular metadata.
-3. The backend discovers the Policy Specialist through `/.well-known/agent-card.json` and sends an A2A v0.3 `message/send` JSON-RPC request. The specialist is instructed to answer only from the supplied evidence and return source IDs.
-4. Policy checks look for missing evidence, invalid or unclear dates, explicit incompatible policy values, and superseded entries. The Response Reviewer checks the draft and citations. Uncertain cases are held for staff review.
-5. Firestore stores the enquiry, evidence, status, and decision history. Authorized staff can resolve pending enquiries through the review page. If configured, a staff decision can also be sent to an n8n webhook.
+    API --> Firestore
+    API --> Storage
+    API --> Chroma
+    Chroma -->|embedding requests| Gemini
+    API -->|Agent Card discovery + message/send| A2A
+    A2A -->|grounded draft| Gemini
+    A2A -->|answer + source IDs| API
+    API --> Reviewer
+    Reviewer -->|independent check| Gemini
+    Reviewer -->|decision| API
+    API -->|verified answer or pending review| Student
+    API -. optional intake/callback .-> N8N
+    N8N -. authenticated backend request .-> API
+```
 
-The policy checks are conservative safeguards; they do not guarantee that every answer is correct. Staff should review the source documents and final response for consequential policy decisions.
+### Component responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| Web app | Student sign-in and enquiries; staff knowledge management and review UI |
+| Flask API | Authentication checks, enquiry validation, orchestration, entries, and review endpoints |
+| Enquiry workflow | Assigns an enquiry ID, classifies the topic, retrieves evidence, calls the specialist, evaluates the result, and persists an outcome |
+| Policy Specialist | Uses only supplied college evidence and returns structured answer text, source IDs, and an insufficient-evidence flag |
+| Response Reviewer | Checks whether claims and citations are supported and whether the policy evidence requires human review |
+| Firestore | Stores entry metadata, enquiries, review status, and staff decision history |
+| Firebase Storage | Stores uploaded PDF attachments |
+| ChromaDB | Stores persistent embeddings and chunk metadata for semantic retrieval |
+| n8n | Optional webhook-based intake and decision-event integration; requires a separately configured n8n instance |
+
+## Enquiry lifecycle
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Student
+    participant Web as Web app
+    participant API as Flask / Enquiry Agent
+    participant DB as ChromaDB + Firestore
+    participant A2A as Policy Specialist (A2A)
+    participant Reviewer as Response Reviewer
+    actor Staff
+
+    Student->>Web: Submit campus question
+    Web->>API: POST /api/enquiries + Firebase ID token
+    API->>API: Validate question, assign ID, classify topic
+    API->>DB: Retrieve evidence; check enquiry ID
+    DB-->>API: Chunks, circular metadata, prior record if any
+    API->>A2A: Discover Agent Card, then message/send
+    A2A-->>API: Draft answer, source IDs, evidence flag
+    API->>Reviewer: Draft + question + retrieved evidence
+    Reviewer-->>API: approved / needs_staff_review / conflict_detected
+    alt Evidence and checks support a final answer
+        API->>DB: Save verified answer, sources, and status
+        API-->>Web: Final answer + source details
+        Web-->>Student: Show answer and sources
+    else Missing, conflicting, unclear, or exceptional case
+        API->>DB: Save evidence, reasons, and pending status
+        API-->>Web: Awaiting staff review
+        Web-->>Student: Show pending status
+        Staff->>Web: Review evidence and reasons
+        Web->>API: Approve, edit, or reject
+        API->>DB: Save outcome and decision history
+        API-->>Web: Final staff decision
+        Web-->>Student: Show staff response
+    end
+```
+
+Primary web endpoints include `POST /api/enquiries`, `GET /api/staff/enquiries/pending`, and `POST /api/staff/enquiries/<enquiry_id>/decision`. The optional n8n workflow uses `POST /api/internal/enquiries` with `X-Backend-API-Key` authentication.
+
+## RAG architecture
+
+RAG grounds answers in the college’s own knowledge base. It does not search the open internet. The embedding and chat requests use Google Gemini; document chunks and metadata are persisted locally in ChromaDB by default.
+
+```mermaid
+flowchart TB
+    subgraph Ingestion[Knowledge ingestion]
+        Admin[Authorized staff]
+        Entry[Knowledge entry + PDF]
+        Extract[Extract text]
+        Chunk[Split into chunks<br/>800 chars; 100 overlap]
+        Metadata[Attach metadata<br/>entry ID, category, circular, dates, department]
+        Embed[Gemini embedding model]
+        Vectors[(Persistent ChromaDB)]
+        Admin --> Entry --> Extract --> Chunk --> Metadata --> Embed --> Vectors
+    end
+
+    subgraph Query[Question answering]
+        Question[Student question]
+        Search[Semantic similarity search<br/>retrieve up to 8; max 2 per entry]
+        Evidence[Evidence package<br/>chunk text + source metadata]
+        Specialist[Policy Specialist via A2A]
+        Review[Policy checks + Response Reviewer]
+        Decision{Supported?}
+        Answer[Answer with source references]
+        Queue[Firestore staff review queue]
+        Question --> Search
+        Vectors --> Search
+        Search --> Evidence --> Specialist --> Review --> Decision
+        Decision -->|Yes| Answer
+        Decision -->|No or uncertain| Queue
+    end
+```
+
+### Ingestion and evidence metadata
+
+Entry text is combined with extracted attachment text, split into overlapping chunks, and embedded. Each vector chunk carries metadata such as:
+
+`entry_id`, `chunk_id`, `title`, `category`, `circular_number`, `issued_at`, `effective_from`, `effective_to`, `department`, `source_file_name`, `supersedes_entry_id`, `policy_key`, and `policy_value`.
+
+Older entries without all metadata remain usable; unavailable fields are treated as unknown. The local vector store is generated at runtime and is excluded from Git.
+
+### Answer checks
+
+The system checks that retrieved evidence exists, the specialist returned cited source IDs that match retrieved entries, and policy metadata does not indicate a known conflict or unclear validity. The Response Reviewer independently evaluates the draft against the evidence. If a check fails or the reviewer cannot complete, the enquiry is held for staff review. These checks reduce unsupported answers but do not replace staff judgment for consequential decisions.
+
+## A2A Policy Specialist
+
+The Flask application serves `GET /.well-known/agent-card.json` and `POST /a2a`. The card advertises the Policy Specialist, protocol version `0.3.0`, JSON-RPC transport, endpoint, and skill. The Enquiry workflow discovers the card and sends an A2A `message/send` request with the question and retrieved evidence. The specialist returns a completed task containing structured JSON in an artifact.
+
+By default, card discovery points to the local Flask service. For a separately hosted specialist, set `A2A_AGENT_CARD_URL`. Set `PUBLIC_BASE_URL` when the Agent Card should advertise a public backend origin.
+
+## n8n workflow architecture
+
+The repository provides two importable workflow JSON files. They are templates, not a connection to a live n8n account. The browser UI currently calls Flask directly; using n8n for intake is an optional route.
+
+```mermaid
+flowchart LR
+    Caller[External caller or integration]
+    Hook[Enquiry webhook<br/>POST /webhook/campus-enquiry]
+    Validate[Validate question<br/>preserve/create enquiry ID]
+    Backend[Flask internal endpoint<br/>X-Backend-API-Key]
+    Agents[Retrieval + A2A + review]
+    DB[(Firestore<br/>durable enquiry + decision record)]
+    Route{Backend status}
+    ReturnOK[Return verified answer<br/>HTTP 200]
+    ReturnPending[Return awaiting review<br/>HTTP 202]
+    Staff[Staff review UI]
+    Callback[Optional staff decision webhook]
+    Ack[Validate and acknowledge event]
+
+    Caller --> Hook --> Validate --> Backend --> Agents --> DB --> Route
+    Route -->|approved| ReturnOK
+    Route -->|pending_staff_review| ReturnPending
+    Staff -->|approve / edit / reject| DB
+    DB -. configured callback .-> Callback --> Ack
+```
+
+### Workflow assets
+
+| File | Current template behavior |
+| --- | --- |
+| [`n8n/campus-enquiry.json`](n8n/campus-enquiry.json) | Webhook intake, question validation, enquiry ID handling, authenticated backend call, and approved-versus-pending HTTP response |
+| [`n8n/campus-staff-outcome-log.json`](n8n/campus-staff-outcome-log.json) | Authenticated staff-decision webhook, event field validation, and acknowledgement |
+
+The staff callback template currently validates and acknowledges the event; it does not write a separate durable n8n log. Firestore stores the enquiry and decision history. To meet a deployment requirement for n8n-side outcome logging, add and verify a persistent logging node or external logging destination in the n8n workflow.
+
+## Data and policy safeguards
+
+- Questions must contain 4–2000 characters. Enquiry IDs are validated and reused safely for idempotent retries.
+- Topic classification covers attendance, examinations, fees, library, and other. Out-of-scope topics are sent to staff rather than answered as campus policy.
+- Explicit incompatible policy values, supersession metadata, and date/effective-period uncertainty can trigger staff review. A newer issue date alone is not treated as proof that an older circular is superseded.
+- Staff decisions record the acting staff identity, comments, response, and timestamp in Firestore.
+- Public role selection cannot grant staff privileges. Protected staff APIs verify Firebase identity, role, and the configured email allowlist.
 
 ## Technology
 
-- **Frontend:** HTML, CSS, JavaScript, Bootstrap 5
-- **Backend:** Python 3.11, Flask, Flask-CORS
-- **Authentication and data:** Firebase Authentication, Firebase Admin SDK, Firestore, Firebase Storage
-- **AI and retrieval:** Google Gemini via LangChain, ChromaDB, PDF parsing with pypdf/unstructured
-- **Workflow integration:** A2A v0.3 JSON-RPC; optional n8n workflow exports
-- **Hosting configuration:** Firebase Hosting; Cloud Run-compatible backend container
+| Layer | Technologies |
+| --- | --- |
+| Frontend | HTML, CSS, JavaScript, Bootstrap 5 |
+| API | Python 3.11, Flask, Flask-CORS |
+| Authentication and storage | Firebase Authentication, Firebase Admin SDK, Firestore, Firebase Storage |
+| Retrieval | LangChain, Gemini embeddings, ChromaDB, pypdf/unstructured |
+| Language model | Google Gemini through LangChain |
+| Agent communication | A2A v0.3, JSON-RPC |
+| Automation | n8n workflow exports (optional; separately hosted) |
+| Deployment configuration | Firebase Hosting configuration and Cloud Run-compatible Docker backend |
 
-## Run locally
+## Repository layout
 
-### Requirements
+```text
+backend/
+  app/api/          Entry management endpoints
+  app/auth/         Firebase auth and staff authorization
+  app/rag/          Document ingestion, retrieval, vector store
+  app/workflow/     Enquiry orchestration, A2A, policy checks, reviewer
+  Dockerfile        Backend container configuration
+  run.py            Flask development entry point
+frontend/
+  pages/            Student and staff HTML pages
+  js/               Firebase client and page behavior
+  css/              Page styles
+n8n/                Importable n8n workflow templates
+tests/              Focused backend unit tests
+```
+
+## Local setup
+
+### Prerequisites
 
 - Python 3.11
-- A Firebase project with Authentication, Firestore, and Storage configured
+- A Firebase project with Authentication, Firestore, and Storage enabled
 - A Gemini API key
-- College knowledge entries or PDFs to populate the retrieval store
+- Campus entries or PDFs to populate the knowledge base
 
-### Backend
+### 1. Install backend dependencies
 
-From the repository root, create and activate a virtual environment, then install the backend packages:
+From the repository root, run in PowerShell:
 
 ```powershell
 cd backend
@@ -101,63 +291,69 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `backend/.env` for your environment. For local Firebase Admin access, create a service-account key in the Firebase/Google Cloud console and point `GOOGLE_APPLICATION_CREDENTIALS` to its local path. Set `GOOGLE_CLOUD_PROJECT`, `FIREBASE_STORAGE_BUCKET`, `GOOGLE_API_KEY`, and `STAFF_EMAILS` as appropriate. Keep the service-account JSON and `.env` private; never commit or post them.
+### 2. Configure environment
 
-Start the backend from the `backend` directory:
+Edit `backend/.env`. For local Firebase Admin access, set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account JSON file stored outside source control, or use another supported Google Cloud credential source. Set `GOOGLE_CLOUD_PROJECT`, `FIREBASE_STORAGE_BUCKET`, `GOOGLE_API_KEY`, and `STAFF_EMAILS`. Configure the n8n secrets only if using the optional workflows. The committed `.env.example` contains placeholders only.
+
+### 3. Start the backend
+
+From the `backend` directory:
 
 ```powershell
 python run.py
 ```
 
-The backend listens on port `8080` by default. Check `GET http://127.0.0.1:8080/.well-known/agent-card.json` to confirm that the Flask service is responding and the A2A card is available.
+The Flask server listens on port `8080` by default. Visit `http://127.0.0.1:8080/.well-known/agent-card.json` to inspect the local Agent Card.
 
-### Frontend
+### 4. Serve the frontend
 
-Serve the `frontend` directory with a local static web server. Configure `frontend/js/config.js` with the backend URL you are using and configure the Firebase web app settings in `frontend/js/firebase.js`. Firebase web configuration is client-side configuration, but Firebase API key restrictions and Authentication authorized domains should still be set in the Firebase/Google Cloud console.
+Serve the `frontend` folder with a local static web server. Point `frontend/js/config.js` at the backend URL and configure the Firebase web app settings in `frontend/js/firebase.js`. Restrict the Firebase browser API key and configure authorized domains in Firebase/Google Cloud.
 
-## Configure staff access
+### 5. Add knowledge entries
 
-Set `STAFF_EMAILS` to a comma-separated allowlist of trusted staff email addresses before they sign in. Public registration only supports the student role; staff API access also checks the backend allowlist. Staff can open `frontend/pages/reviews.html` to view and resolve pending enquiries.
+Sign in with an allowlisted staff account, create entries, and attach policy documents. The ingestion path extracts text, attaches metadata, generates embeddings, and persists chunks to ChromaDB. The vector database is local runtime data; it is not included in the repository.
 
-## Optional n8n workflows
+## Staff access
 
-Two workflow exports are provided:
+Set `STAFF_EMAILS` to comma-separated trusted staff email addresses before staff users sign in. Public registration only permits student roles. The backend checks the Firebase role and configured allowlist on protected routes. Authorized staff can use `frontend/pages/reviews.html` to resolve pending cases.
 
-- `n8n/campus-enquiry.json` — receives an enquiry, validates the question, calls the backend, and returns an approved or pending result.
-- `n8n/campus-staff-outcome-log.json` — receives a staff-decision callback and validates/acknowledges the event. The durable enquiry and decision record remains in Firestore.
+## n8n setup
 
-To use them, import each JSON file into your n8n instance, configure the Header Auth credentials and backend environment variables described in `backend/.env.example`, select the credentials on the imported nodes, and activate the workflow. Configure the backend callback URL and matching secret if staff-decision callbacks are needed. The workflow exports contain placeholder credential references; they do not include live credentials or a connection to an n8n account. Protect any public webhook with your n8n deployment's authentication and ingress controls.
+1. Import `n8n/campus-enquiry.json` into your n8n instance.
+2. Set `CAMPUSASSIST_BACKEND_URL` to the backend origin.
+3. Create a Header Auth credential with header `X-Backend-API-Key` and the same random value as backend `N8N_BACKEND_API_KEY`; select it on the imported HTTP Request node.
+4. Protect the public webhook using your n8n deployment's access controls, then activate the workflow.
+5. To receive staff decision callbacks, import `n8n/campus-staff-outcome-log.json`, configure its Header Auth credential with `X-CampusAssist-Webhook-Key`, and set backend `N8N_DECISION_WEBHOOK_URL` and `N8N_DECISION_WEBHOOK_SECRET` to matching values.
+6. Add a durable n8n logging destination if n8n itself must retain outcome events. Firestore remains the application's authoritative enquiry and review history.
+
+Credential IDs in the workflow exports are placeholders. Never place real secrets in an exported workflow or commit them to Git.
 
 ## Tests
 
-The repository includes focused Python unit tests. With backend dependencies installed, run them from the repository root:
+With backend dependencies installed, run the focused test suite from the repository root:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-These tests cover policy routing/checks, A2A request behavior, and staff authorization. Live Gemini, Firebase, and hosted n8n integrations require their configured services and credentials.
+The tests cover policy routing and checks, A2A request behavior, and staff authorization. Live Gemini, Firebase, and hosted n8n behavior requires configured services and credentials.
 
-## Repository layout
+## Security
 
-```text
-backend/    Flask API, authentication, RAG, A2A, enquiry and review workflows
-frontend/   Student and staff web pages, styles, and browser JavaScript
-n8n/        Importable n8n workflow templates
-tests/      Focused backend unit tests
-```
+- Never commit `.env`, Firebase service-account JSON, API secrets, or webhook keys.
+- The Firebase browser configuration is client-side configuration, not an admin credential. Restrict its API key and authorized domains.
+- Use explicit frontend origins, strong random backend-to-n8n secrets, and protected webhooks in deployed environments.
+- Review Firebase Security Rules and staff allowlists before deployment.
+- Treat uploaded documents as untrusted source material and review policy responses for consequential decisions.
 
-## Planned improvements
+## Roadmap
 
-- Deploy and verify the backend and frontend in a configured Firebase/Google Cloud project.
-- Import, configure, and exercise the n8n workflows in a hosted n8n instance.
-- Add operational monitoring and deployment automation.
-- Expand policy metadata and improve staff tools for maintaining circulars and knowledge entries.
-- Improve mobile layouts and accessibility.
+- Deploy and verify the frontend, backend, and Firebase services in the target environment.
+- Import and activate the n8n workflows, then add and verify durable n8n-side outcome logging.
+- Run end-to-end acceptance scenarios using real college circulars and staff accounts.
+- Add monitoring and deployment automation.
+- Improve the staff knowledge-maintenance experience, mobile layouts, and accessibility.
 
-## Security notes
+---
 
-- Never commit Firebase service-account JSON files, `.env` files, API secrets, or webhook keys.
-- The frontend Firebase configuration is visible to browsers by design; restrict its API key and configure authorized domains.
-- Use explicit allowed frontend origins and a strong random backend/n8n secret for deployed environments.
-- Review Firebase Security Rules, staff allowlists, and webhook access controls before deployment.
+Made for a more reliable campus helpdesk—grounded in college documents and backed by human review when the evidence is not enough.
